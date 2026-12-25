@@ -112,7 +112,7 @@ if (resultado.Sucesso)
 
 ## O que esta incluso
 
-- Validacao de chave de acesso de 44 digitos.
+- Validacao de chave de acesso de 44 posicoes, inclusive com CNPJ alfanumerico.
 - Extracao de chave a partir de XML de NF-e.
 - Validacao XML contra XSD oficial.
 - Consulta de NF-e por chave.

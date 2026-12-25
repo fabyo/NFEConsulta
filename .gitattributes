@@ -1,0 +1,2 @@
+# A verificacao de formatacao exige LF tambem no runner Windows.
+*.cs text eol=lf
