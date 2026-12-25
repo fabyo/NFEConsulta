@@ -1,5 +1,9 @@
 # Historico de alteracoes
 
+## v1.0.2
+
+- Atualização dos esquemas XSD com os pacotes da SEFAZ 010d v1.03 (CNPJ alfanumérico) e 010e v1.02 (NT 2025.002 v1.40 - IBS, CBS e Imposto Seletivo), Distribuição de DF-e v1.04 e eventos da NT 2025.002 v1.40.
+
 ## v1.0.1
 
 - Migração de testes para xUnit com 34 testes aprovados e 1 teste de integração opcional ignorado.
