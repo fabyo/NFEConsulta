@@ -22,6 +22,62 @@ public sealed class NfeConsultaTests
         return Task.CompletedTask;
     }
 
+    // CNPJ 12.ABC.345/01DE-35: exemplo oficial da Receita Federal para o CNPJ alfanumerico.
+    private static string ChaveAlfanumerica()
+    {
+        const string semDigito = "35260712ABC34501DE3555001000000001100000000";
+        return Enumerable.Range(0, 10).Select(dv => semDigito + dv).Single(chave => ChaveAcessoNFe.Validate(chave).IsValid);
+    }
+
+    [Fact]
+    public void TestChaveComCnpjAlfanumerico()
+    {
+        string chave = ChaveAlfanumerica();
+        // Digito calculado a mao pelo modulo 11 (ASCII - 48), independente da implementacao.
+        int soma = chave[..43].Reverse().Select((c, i) => (c - 48) * (2 + (i % 8))).Sum();
+        int esperado = soma % 11 < 2 ? 0 : 11 - (soma % 11);
+
+        Assert.Equal(esperado, chave[43] - '0');
+        Assert.Equal(chave, ChaveAcessoNFe.Normalize("NFe" + chave.ToLowerInvariant()));
+        Assert.Equal(chave, ChaveAcessoNFe.ExtractFromXml($"<NFe xmlns=\"http://www.portalfiscal.inf.br/nfe\"><infNFe Id=\"NFe{chave}\" /></NFe>"));
+        Assert.Contains($">{chave}<", SoapEnvelopeBuilder.BuildConsultaProtocolo(chave, TipoAmbiente.Homologacao));
+        Assert.Equal(UfNFe.SP, SefazEndpointResolver.InferUfFromChave(chave));
+    }
+
+    [Theory]
+    [InlineData("A5260712ABC34501DE35550010000000011000000001")]
+    [InlineData("35260712ABC34501DEA5550010000000011000000001")]
+    [InlineData("abc")]
+    [InlineData(null)]
+    public void TestChaveComLetraForaDoCnpjFalha(string? chave) =>
+        Assert.False(ChaveAcessoNFe.Validate(chave).IsValid);
+
+    [Theory]
+    [InlineData("12.abc.345/01de-35", "<CNPJ xmlns=\"http://www.portalfiscal.inf.br/nfe\">12ABC34501DE35</CNPJ>")]
+    [InlineData("12.345.678/0001-95", ">12345678000195</CNPJ>")]
+    [InlineData("CPF 123.456.789-01", ">12345678901</CPF>")]
+    [InlineData("110.042.490.114", ">110042490114</IE>")]
+    public void TestCadastroIdentificaDocumento(string documento, string esperado) =>
+        Assert.Contains(
+            esperado.Replace(" xmlns=\"http://www.portalfiscal.inf.br/nfe\"", string.Empty),
+            SoapEnvelopeBuilder.BuildCadastro(documento, UfNFe.SP, TipoAmbiente.Homologacao));
+
+    [Theory]
+    [InlineData("EMPRESA TESTE:12ABC34501DE35", "EMPRESA TESTE", "12ABC34501DE35")]
+    [InlineData("EMPRESA TESTE:12345678000195", "EMPRESA TESTE", "12345678000195")]
+    [InlineData("SERVIDOR:ABCDEFGHIJKL99", "SERVIDOR:ABCDEFGHIJKL99", null)]
+    public void TestCertificadoComCnpjAlfanumerico(string cn, string nome, string? cnpj)
+    {
+        using RSA rsa = RSA.Create(2048);
+        CertificateRequest request = new($"CN={cn}, O=ICP-Brasil", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using X509Certificate2 certificado = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+
+        CertificadoInfo info = certificado.ExtrairInfo();
+
+        Assert.Equal(nome, info.Nome);
+        Assert.Equal(cnpj, info.Cnpj);
+    }
+
     [Fact]
     public Task TestChaveInvalida()
     {

@@ -2,6 +2,7 @@
 
 ## v1.0.2
 
+- Suporte ao CNPJ alfanumérico na chave de acesso, na consulta de cadastro e na leitura do certificado digital.
 - Atualização dos esquemas XSD com os pacotes da SEFAZ 010d v1.03 (CNPJ alfanumérico) e 010e v1.02 (NT 2025.002 v1.40 - IBS, CBS e Imposto Seletivo), Distribuição de DF-e v1.04 e eventos da NT 2025.002 v1.40.
 
 ## v1.0.1

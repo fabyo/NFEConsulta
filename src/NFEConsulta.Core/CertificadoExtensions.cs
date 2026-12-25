@@ -26,6 +26,13 @@ public static class CertificadoExtensions
         {
             cnpj = match.Groups[1].Value;
         }
+        else
+        {
+            // Formato ICP-Brasil: CN=NOME:CNPJ. O digito verificador evita confundir outros textos com CNPJ.
+            string candidato = ExtractRawSubjectField(subject, "CN=").Split(':')[^1];
+            if (CnpjAlfanumerico.EhValido(candidato))
+                cnpj = candidato;
+        }
 
         return new CertificadoInfo(
             Nome: nome,
@@ -36,6 +43,11 @@ public static class CertificadoExtensions
             Thumbprint: certificado.Thumbprint
         );
     }
+
+    private static string ExtractRawSubjectField(string subject, string fieldPrefix) =>
+        subject.Split(", ", StringSplitOptions.RemoveEmptyEntries)
+            .FirstOrDefault(field => field.StartsWith(fieldPrefix, StringComparison.OrdinalIgnoreCase))
+            ?[fieldPrefix.Length..] ?? string.Empty;
 
     private static string ExtractSubjectField(string subject, string fieldPrefix)
     {
@@ -54,7 +66,7 @@ public static class CertificadoExtensions
                 if (colonIndex > 0 && colonIndex + 15 == value.Length)
                 {
                     var possibleCnpj = value.Substring(colonIndex + 1);
-                    if (CnpjRegex.IsMatch(possibleCnpj))
+                    if (CnpjRegex.IsMatch(possibleCnpj) || CnpjAlfanumerico.EhValido(possibleCnpj))
                     {
                         return value.Substring(0, colonIndex);
                     }

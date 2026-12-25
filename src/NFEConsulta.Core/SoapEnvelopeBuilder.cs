@@ -74,6 +74,10 @@ public static class SoapEnvelopeBuilder
         if (string.IsNullOrWhiteSpace(docLimpo))
             docLimpo = documento.Trim(); // Fallback para IE que pode conter letras em alguns cenarios raros (embora IE seja numerica em geral)
 
+        string alfanumerico = CnpjAlfanumerico.Limpar(documento);
+        if (CnpjAlfanumerico.EhValido(alfanumerico))
+            docLimpo = alfanumerico;
+
         XElement docElement = docLimpo.Length switch
         {
             14 => new XElement(Nfe + "CNPJ", docLimpo),

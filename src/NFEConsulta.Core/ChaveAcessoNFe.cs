@@ -20,10 +20,10 @@ public static partial class ChaveAcessoNFe
         string chave = Normalize(value);
 
         if (chave.Length != 44)
-            return Invalid("A chave de acesso deve conter exatamente 44 digitos numericos.");
+            return Invalid("A chave de acesso deve conter exatamente 44 caracteres.");
 
-        if (!chave.All(char.IsDigit))
-            return Invalid("A chave de acesso deve conter apenas digitos numericos.");
+        if (!FormatoChaveRegex().IsMatch(chave))
+            return Invalid("A chave de acesso deve conter apenas digitos, exceto no CNPJ, que pode ter letras.");
 
         if (!DigitoVerificadorValido(chave))
             return Invalid("Digito verificador da chave de acesso invalido.");
@@ -107,8 +107,22 @@ public static partial class ChaveAcessoNFe
         return await ExtractFromXmlAsync(stream, cancellationToken).ConfigureAwait(false);
     }
 
-    public static string Normalize(string? value) =>
-        string.Concat((value ?? string.Empty).Where(char.IsDigit));
+    /// <summary>
+    /// Remove a formatacao da chave. Letras sao preservadas apenas quando o resultado
+    /// tem o formato de uma chave com CNPJ alfanumerico.
+    /// </summary>
+    public static string Normalize(string? value)
+    {
+        string digitos = string.Concat((value ?? string.Empty).Where(char.IsAsciiDigit));
+        if (digitos.Length == 44)
+            return digitos;
+
+        string alfanumerico = CnpjAlfanumerico.Limpar(value);
+        if (alfanumerico.Length == 47 && alfanumerico.StartsWith("NFE", StringComparison.Ordinal))
+            alfanumerico = alfanumerico[3..];
+
+        return FormatoChaveRegex().IsMatch(alfanumerico) ? alfanumerico : digitos;
+    }
 
     private static bool TryExtractFromInfNFeId(string? id, out string chave)
     {
@@ -133,6 +147,7 @@ public static partial class ChaveAcessoNFe
 
         for (int i = 42; i >= 0; i--)
         {
+            // Letras do CNPJ alfanumerico usam o codigo ASCII menos 48, igual aos digitos.
             soma += (chave[i] - '0') * peso;
             peso = peso == 9 ? 2 : peso + 1;
         }
@@ -146,6 +161,9 @@ public static partial class ChaveAcessoNFe
     private static ChaveAcessoValidationResult Invalid(string message) =>
         new(false, null, message);
 
-    [GeneratedRegex(@"(?<!\d)\d{44}(?!\d)", RegexOptions.Compiled)]
+    [GeneratedRegex(@"(?<![0-9])[0-9]{6}[0-9A-Z]{12}[0-9]{26}(?![0-9])", RegexOptions.Compiled)]
     private static partial Regex ChaveRegex();
+
+    [GeneratedRegex(@"\A[0-9]{6}[0-9A-Z]{12}[0-9]{26}\z")]
+    private static partial Regex FormatoChaveRegex();
 }
